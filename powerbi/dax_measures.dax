@@ -1,0 +1,97 @@
+// =============================================================================
+// Customer Portfolio Insights & KPI Dashboard
+// DAX Measures for Power BI Desktop (Table: clean_credit)
+// =============================================================================
+// Create a dedicated Measures table (or place directly in clean_credit) and paste
+// each measure below via Modeling -> New Measure.
+// =============================================================================
+
+// -----------------------------------------------------------------------------
+// 8 Core Portfolio KPIs
+// -----------------------------------------------------------------------------
+
+// 1. Total Customers (Format: Whole Number #,##0)
+Total Customers =
+COUNTROWS(clean_credit)
+
+// 2. Default Rate (Format: Percentage 0.00%)
+Default Rate =
+DIVIDE(
+    CALCULATE(COUNTROWS(clean_credit), clean_credit[SeriousDlqin2yrs] = 1),
+    [Total Customers],
+    0
+)
+
+// 3. 30-59 Day Late Rate (Format: Percentage 0.00%)
+30-59 Day Late Rate =
+DIVIDE(
+    CALCULATE(COUNTROWS(clean_credit), clean_credit[NumberOfTime30_59DaysPastDueNotWorse] > 0),
+    [Total Customers],
+    0
+)
+
+// 4. 60-89 Day Late Rate (Format: Percentage 0.00%)
+60-89 Day Late Rate =
+DIVIDE(
+    CALCULATE(COUNTROWS(clean_credit), clean_credit[NumberOfTime60_89DaysPastDueNotWorse] > 0),
+    [Total Customers],
+    0
+)
+
+// 5. 90+ Day Late Rate (Format: Percentage 0.00%)
+90+ Day Late Rate =
+DIVIDE(
+    CALCULATE(COUNTROWS(clean_credit), clean_credit[NumberOfTimes90DaysLate] > 0),
+    [Total Customers],
+    0
+)
+
+// 6. Average Utilisation (Capped at 100%) (Format: Percentage 0.00%)
+// Caps extreme >1.0 data artifacts per row before averaging (expected ~31.80%)
+Avg Utilisation (Capped) =
+AVERAGEX(
+    clean_credit,
+    MIN(clean_credit[RevolvingUtilizationOfUnsecuredLines], 1.0)
+)
+
+// 7. Median Debt Ratio (Format: Decimal 0.00)
+// Uses MEDIAN instead of AVERAGE because missing-income rows store dollar debt
+Median Debt Ratio =
+MEDIAN(clean_credit[DebtRatio])
+
+// 8. Average Monthly Income (Excluding NULLs) (Format: Currency $#,##0)
+Avg Monthly Income =
+CALCULATE(
+    AVERAGE(clean_credit[MonthlyIncome]),
+    NOT(ISBLANK(clean_credit[MonthlyIncome]))
+)
+
+
+// -----------------------------------------------------------------------------
+// Supporting Context Measures for Cards, Matrix & Drill-Through
+// -----------------------------------------------------------------------------
+
+// Total Defaults (Format: Whole Number #,##0)
+Total Defaults =
+CALCULATE(COUNTROWS(clean_credit), clean_credit[SeriousDlqin2yrs] = 1)
+
+// Raw Uncapped Utilisation for Data Quality Comparison (Format: Decimal 0.00)
+Avg Utilisation (Raw) =
+AVERAGE(clean_credit[RevolvingUtilizationOfUnsecuredLines])
+
+// Median Monthly Income (Format: Currency $#,##0)
+Median Monthly Income =
+CALCULATE(
+    MEDIAN(clean_credit[MonthlyIncome]),
+    NOT(ISBLANK(clean_credit[MonthlyIncome]))
+)
+
+// Early-Warning Recommended Rule Flag Count (Util > 70% AND Any Past-Due)
+Early Warning Flagged Customers =
+CALCULATE(
+    COUNTROWS(clean_credit),
+    clean_credit[RevolvingUtilizationOfUnsecuredLines] > 0.70,
+    clean_credit[NumberOfTime30_59DaysPastDueNotWorse] > 0
+        || clean_credit[NumberOfTime60_89DaysPastDueNotWorse] > 0
+        || clean_credit[NumberOfTimes90DaysLate] > 0
+)
